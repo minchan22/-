@@ -1,1 +1,0 @@
-import{t as e}from"./index-C--Co6ie.js";var t=new URL(`pdf.worker.min-B5Yc7dP4.js`,import.meta.url).href;async function n(){let n=await e(()=>import(`./pdf-CkBDH4oq.js`),[],import.meta.url);return n.GlobalWorkerOptions.workerSrc=t,n}export{n as loadPdfjs};

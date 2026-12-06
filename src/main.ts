@@ -1,7 +1,9 @@
 import './style.css';
 import { judge, type Check, type Judgment, type Verdict } from './eligibility/judge';
+import { judgeHappy, type HappyJudgment, type HappyOption } from './eligibility/judgeHappy';
+import { parseLhHappyNotice } from './notice/parseLhHappy';
 import { detectKind, parseLhYouthNotice } from './notice/parseLhYouth';
-import type { Found, LhYouthNotice } from './notice/types';
+import type { AnyNotice, Found, LhHappyNotice, LhYouthNotice, Schedule } from './notice/types';
 import {
   addHistory,
   exportProfile,
@@ -21,7 +23,7 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
     String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
   let profile: Profile = loadProfile();
-  let current: { notice: LhYouthNotice; fileName: string } | null = null;
+  let current: { notice: AnyNotice; fileName: string } | null = null;
 
   // ---------- 탭 ----------
   const views = ['analyze', 'profile', 'history'] as const;
@@ -72,13 +74,25 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
       .join('')}</ul>`;
   }
 
-  function scheduleCard(n: LhYouthNotice): string {
-    const s = n.schedule;
+  /** 예전에 저장된 기록에는 마감 시각이 없을 수 있다 */
+  const endTime = (s: Schedule) => s.applyEndTime?.value ?? null;
+
+  function deadlineChip(s: Schedule): string {
+    const end = s.applyEnd.value;
+    if (!end) return '';
+    const left = daysUntil(end);
+    if (left < 0) return `<span class="chip">신청 기간 지남</span>`;
+    const t = endTime(s);
+    return `<span class="chip hot">신청 마감 ${left === 0 ? `오늘${t ? ` ${esc(t)}` : ''}` : `D-${left}`}</span>`;
+  }
+
+  function scheduleCard(s: Schedule, winnerLabel: string): string {
+    const t = endTime(s);
     const rows: [string, Found<string>, Found<string> | null][] = [
-      ['청약 신청 (마감일 16시)', s.applyStart, s.applyEnd],
+      [`청약 신청${t ? ` (마감일 ${t})` : ''}`, s.applyStart, s.applyEnd],
       ['서류제출 대상자 발표', s.docTargetAnnounce, null],
-      ['서류 제출 (온라인, 마감일 16시)', s.docSubmitStart, s.docSubmitEnd],
-      ['예비입주자 순번 발표', s.waitlistAnnounce, null],
+      ['서류 제출', s.docSubmitStart, s.docSubmitEnd],
+      [winnerLabel, s.waitlistAnnounce, null],
     ];
     let nextMarked = false;
     const items = rows
@@ -104,16 +118,10 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
 
   function verdictCard(n: LhYouthNotice, j: Judgment): string {
     const big = j.overall === 'ok' ? `${j.bestRank}순위 신청 가능` : j.overall === 'no' ? '신청 불가' : '확인 필요';
-    const end = n.schedule.applyEnd.value;
-    const left = end ? daysUntil(end) : null;
     const chips = [
       j.route ? `<span class="chip">${esc(j.route)}으로 신청</span>` : '',
       j.score ? `<span class="chip">예상 가점 ${j.score.total}/${j.score.max}점</span>` : '',
-      left !== null && left >= 0
-        ? `<span class="chip hot">신청 마감 ${left === 0 ? '오늘 16시' : `D-${left}`}</span>`
-        : left !== null
-          ? `<span class="chip">신청 기간 지남</span>`
-          : '',
+      deadlineChip(n.schedule),
       n.totalUnits.value ? `<span class="chip">총 ${n.totalUnits.value}호</span>` : '',
     ].join('');
     return `<div class="verdict ${j.overall}">
@@ -175,10 +183,7 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
       ['3순위 자산', as(n.rank3Assets), n.rank3Assets.page],
       ['가점 소득 50% 기준', inc(n.halfIncome), n.halfIncome.page],
     ];
-    const missing = n.missing.length
-      ? `<div class="card warn"><h2>원문에서 직접 확인할 항목</h2><p class="note" style="margin:0">공고 서식이 달라 다음 값을 찾지 못했어요: ${esc(n.missing.join(', '))}. 해당 판정은 "확인"으로 표시돼요.</p></div>`
-      : '';
-    return `${missing}<div class="card"><h2>공고에서 읽은 기준<small>원문과 대조해 보세요</small></h2>
+    return `${missingCard(n.missing)}<div class="card"><h2>공고에서 읽은 기준<small>원문과 대조해 보세요</small></h2>
       <table class="kv"><tbody>${rows
         .map(([k, v, p]) => `<tr><th>${esc(k)}</th><td class="num">${esc(v)}${pg(p)}</td></tr>`)
         .join('')}</tbody></table></div>`;
@@ -192,10 +197,89 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
       <div class="row"><a class="btn" href="${esc(map)}" target="_blank" rel="noopener">카카오맵에서 학교 위치 보기</a></div></div>`;
   }
 
+  function missingCard(missing: string[]): string {
+    return missing.length
+      ? `<div class="card warn"><h2>원문에서 직접 확인할 항목</h2><p class="note" style="margin:0">공고 서식이 달라 다음 값을 찾지 못했어요: ${esc(missing.join(', '))}. 해당 판정은 "확인"으로 표시돼요.</p></div>`
+      : '';
+  }
+
+  // ---------- 행복주택 ----------
+  const cleanAddr = (a: string) => a.replace(/\([^)]*\)/g, '').trim();
+  const manFromWon = (n: number) => manwon(Math.round(n / 10000));
+
+  function optionItem(o: HappyOption): string {
+    const u = o.unit;
+    const addr = o.complex ? cleanAddr(o.complex.address) : u.complex;
+    const google = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(addr)}&destination=${encodeURIComponent(profile.school.address || profile.school.name)}&travelmode=transit`;
+    const kakao = `https://map.kakao.com/?sName=${encodeURIComponent(addr)}&eName=${encodeURIComponent(profile.school.name)}`;
+    return `<li class="opt">
+      <div class="opt-head"><span class="opt-name">${esc(u.complex)}</span>${o.complex?.district ? `<span class="chip">${esc(o.complex.district)}</span>` : ''}<span class="badge ${o.verdict}">${esc(o.tier)}</span></div>
+      <div class="opt-money"><span><b>월 ${esc(won(u.rent))}</b></span><span>보증금 ${esc(manFromWon(u.deposit))}</span></div>
+      <div class="opt-meta">${u.type ? `${esc(u.type)}형 · ` : ''}${u.area ? `전용 ${u.area}㎡ · ` : ''}${u.waitlist !== null ? `예비자 ${u.waitlist}명 모집` : ''}${pg(u.page)}</div>
+      ${o.note ? `<div class="opt-meta">${esc(o.note)}</div>` : ''}
+      <div class="opt-meta">${esc(o.complex?.address ?? '')}</div>
+      <div class="row"><a class="btn" href="${esc(google)}" target="_blank" rel="noopener">구글 대중교통 길찾기</a><a class="btn" href="${esc(kakao)}" target="_blank" rel="noopener">카카오맵 길찾기</a></div>
+    </li>`;
+  }
+
+  function renderHappy(n: LhHappyNotice): string {
+    const j: HappyJudgment = judgeHappy(profile, n);
+    const complexes = n.complexes.value ?? [];
+    const chips = [
+      j.overall !== 'no' ? `<span class="chip">1순위 · ${(n.selection.value ?? '추첨').includes('추첨') ? '추첨' : esc(n.selection.value)}</span>` : '',
+      deadlineChip(n.schedule),
+      complexes.length ? `<span class="chip">단지 ${complexes.length}곳</span>` : '',
+    ].join('');
+    const verdict = `<div class="verdict ${j.overall}">
+      <div class="v-notice">${esc(n.title.value ?? current?.fileName ?? '공고')} · 행복주택</div>
+      <div class="v-big">${esc(j.headline)}</div>
+      <p class="v-sum">${esc(j.summary)}</p>
+      <div class="v-meta">${chips}</div></div>`;
+    const needInfo = j.overall === 'unknown' ? `<div class="row"><a class="btn primary" href="#profile">내 정보 채우기</a></div>` : '';
+    const opts = j.options.length
+      ? `<div class="card"><h2>신청할 수 있는 주택<small>월세 낮은 순</small></h2><ul class="opts">${j.options.map(optionItem).join('')}</ul>
+         <p class="note">길찾기는 단지 주소에서 ${esc(profile.school.name)}까지 경로를 지도 앱에서 열어요. 통학 시간 자동 계산은 다음 단계에서 추가돼요.</p></div>`
+      : '';
+    const tiers = `<div class="card"><h2>계층별 판정<small>1건만 신청할 수 있어요</small></h2>${j.tiers
+      .map(
+        (t) => `<details class="rank" ${t.verdict !== 'no' ? 'open' : ''}>
+        <summary><span class="badge ${t.verdict}">${VERDICT_WORD[t.verdict]}</span><span class="r-name">${t.tier} 계층</span><span class="r-desc">${t.tier === '대학생' ? '재학·복학 예정, 본인+부모 소득' : '만 19~39세, 본인 기준'}</span></summary>
+        ${checkRows(t.checks)}</details>`,
+      )
+      .join('')}</div>`;
+    const tips = j.tips.length
+      ? `<div class="card"><h2>신청 전에 확인하세요</h2><ul class="tips">${j.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`
+      : '';
+    const inc = (r: Record<number, number> | null) =>
+      r ? Object.entries(r).slice(0, 4).map(([k, v]) => `${k}인 ${won(v)}`).join(' · ') : '찾지 못함';
+    const s = n.student;
+    const y = n.youth;
+    const rows: [string, string, number | null][] = [
+      ['기준일 (모집공고일)', n.noticeDate.value ?? '찾지 못함', n.noticeDate.page],
+      ['대학생 · 본인+부모 월소득', inc(s.incomeByHousehold.value), s.incomeByHousehold.page],
+      ['대학생 · 자산', s.assetTotal.value !== null ? `본인 총자산 ${manwon(s.assetTotal.value)}${s.carLimit.value === 0 ? ' · 자동차 없어야 함' : ''}` : '찾지 못함', s.assetTotal.page],
+      ['대학생 · 1순위', s.rank1Basis.value ? `${s.rank1Basis.value}가 ${s.rank1Regions.value?.[0] ?? ''}·연접지역` : '찾지 못함', s.rank1Regions.page],
+      ['청년 · 출생일', y.birthFrom.value ? `${y.birthFrom.value} ~ ${y.birthTo.value}` : '찾지 못함', y.birthFrom.page],
+      ['청년 · 본인 월소득 (세대원)', y.selfIncome.value !== null ? won(y.selfIncome.value) : '찾지 못함', y.selfIncome.page],
+      ['청년 · 자산', y.assetTotal.value !== null ? `총자산 ${manwon(y.assetTotal.value)} · 자동차 ${manwon(y.carLimit.value ?? 0)}` : '찾지 못함', y.assetTotal.page],
+      ['청년 · 1순위', y.rank1Basis.value ? `${y.rank1Basis.value}가 ${y.rank1Regions.value?.[0] ?? ''}·연접지역` : '찾지 못함', y.rank1Regions.page],
+      ['연접지역', y.rank1Regions.value?.slice(1).join(', ') ?? '찾지 못함', y.rank1Regions.page],
+    ];
+    const criteria = `<div class="card"><h2>공고에서 읽은 기준<small>원문과 대조해 보세요</small></h2>
+      <table class="kv"><tbody>${rows.map(([k, v, p]) => `<tr><th>${esc(k)}</th><td class="num">${esc(v)}${pg(p)}</td></tr>`).join('')}</tbody></table></div>`;
+    return verdict + needInfo + scheduleCard(n.schedule, '당첨자(예비입주자) 발표') + opts + tiers + tips + missingCard(n.missing) + criteria;
+  }
+
   function renderResult() {
     const box = $('result');
     if (!current) {
       box.innerHTML = '';
+      return;
+    }
+    $('drop').classList.add('compact');
+    $('drop').querySelector('.drop-title')!.textContent = '다른 공고문 선택';
+    if (current.notice.kind === 'LH_HAPPY') {
+      box.innerHTML = renderHappy(current.notice);
       return;
     }
     const n = current.notice;
@@ -207,16 +291,13 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
     box.innerHTML =
       verdictCard(n, j) +
       needInfo +
-      scheduleCard(n) +
+      scheduleCard(n.schedule, '예비입주자 순번 발표') +
       ranksCard(j) +
       `<div class="card"><h2>공통 자격</h2>${checkRows(j.basic)}</div>` +
       scoreCard(j) +
       tips +
       criteriaCard(n) +
       nextStepCard();
-    // 업로드 칸을 작게 접는다
-    $('drop').classList.add('compact');
-    $('drop').querySelector('.drop-title')!.textContent = '다른 공고문 선택';
   }
 
   // ---------- PDF 읽기 ----------
@@ -238,11 +319,10 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
         throw new Error('글자를 찾지 못했어요. 스캔한 이미지 PDF는 아직 읽을 수 없어요.');
       }
       const kind = detectKind(pages);
-      if (kind === 'LH_HAPPY') throw new Error('행복주택 공고는 아직 지원하지 않아요. 곧 추가할게요.');
       if (kind === 'HOUSING_LIST') throw new Error('주택내역(단지 목록) 파일 같아요. 단지 목록 분석은 다음 단계에서 추가돼요. 지금은 공고문 PDF를 넣어주세요.');
-      const notice = parseLhYouthNotice(pages);
+      const notice: AnyNotice = kind === 'LH_HAPPY' ? parseLhHappyNotice(pages) : parseLhYouthNotice(pages);
       if (kind === 'UNKNOWN' && notice.missing.length > 6) {
-        throw new Error('LH 청년매입임대 공고문이 아닌 것 같아요. 공고문 PDF를 넣어주세요.');
+        throw new Error('LH 청년매입임대·행복주택 공고문이 아닌 것 같아요. 공고문 PDF를 넣어주세요.');
       }
       current = { notice, fileName: file.name };
       const d = new Date();
@@ -344,10 +424,23 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
     }
     box.innerHTML = `<p class="note" style="margin:0 0 10px">저장된 공고는 지금 내 정보로 다시 판정해요.</p><ul class="hist">${list
       .map((h) => {
-        const j = judge(profile, h.notice);
-        const word = j.overall === 'ok' ? `${j.bestRank}순위 가능` : j.overall === 'no' ? '불가' : '확인 필요';
-        return `<li><div><div class="t">${esc(h.notice.title.value ?? h.fileName)}</div>
-          <div class="m"><span class="badge ${j.overall}" style="padding:1px 8px">${esc(word)}</span> ${esc(h.notice.managementNo.value ?? '')} · 마감 ${esc(h.notice.schedule.applyEnd.value ?? '?')} · ${esc(h.savedAt)} 분석</div></div>
+        const n = h.notice;
+        let overall: Verdict;
+        let word: string;
+        let sub: string;
+        if (n.kind === 'LH_HAPPY') {
+          const j = judgeHappy(profile, n);
+          overall = j.overall;
+          word = j.overall === 'ok' ? j.headline.replace(' 신청 가능', ' 가능') : j.overall === 'no' ? '불가' : '확인 필요';
+          sub = '행복주택';
+        } else {
+          const j = judge(profile, n);
+          overall = j.overall;
+          word = j.overall === 'ok' ? `${j.bestRank}순위 가능` : j.overall === 'no' ? '불가' : '확인 필요';
+          sub = n.managementNo.value ?? '청년매입임대';
+        }
+        return `<li><div><div class="t">${esc(n.title.value ?? h.fileName)}</div>
+          <div class="m"><span class="badge ${overall}" style="padding:1px 8px">${esc(word)}</span> ${esc(sub)} · 마감 ${esc(h.notice.schedule.applyEnd.value ?? '?')} · ${esc(h.savedAt)} 분석</div></div>
           <div class="row" style="margin:0"><button class="btn" data-open="${esc(h.id)}">열기</button><button class="btn" data-del="${esc(h.id)}" aria-label="삭제">삭제</button></div></li>`;
       })
       .join('')}</ul>`;

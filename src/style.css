@@ -141,6 +141,18 @@ details.rank .checks { padding: 0 0 10px; }
 .tips { margin: 0; padding-left: 1.2em; }
 .tips li { margin: 6px 0; }
 
+/* 행복주택 주택 목록 */
+.opts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.opt { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.opt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.opt-name { font-weight: 750; font-size: 17px; margin-right: auto; }
+.opt-head .badge { padding: 3px 10px; }
+.opt-money { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.opt-money b { font-size: 18px; }
+.opt-meta { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.opt .row { margin-top: 10px; }
+.opt .btn { flex: 1 1 auto; font-size: 15px; }
+
 /* 공고 기준 표 */
 .kv { width: 100%; border-collapse: collapse; font-size: 14px; }
 .kv th, .kv td { text-align: start; padding: 8px 4px; border-top: 1px solid var(--line); vertical-align: top; }

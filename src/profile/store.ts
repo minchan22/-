@@ -1,7 +1,7 @@
 // 브라우저 저장소(localStorage). 개인정보는 기기 밖으로 나가지 않는다.
 // 저장소를 못 쓰는 환경(사생활 보호 모드 등)에서도 화면은 동작해야 하므로 모두 try/catch.
 
-import type { LhYouthNotice } from '../notice/types';
+import type { AnyNotice } from '../notice/types';
 import { DEFAULT_PROFILE, type Profile } from './types';
 
 const PROFILE_KEY = 'yhh.profile.v1';
@@ -11,7 +11,7 @@ export interface HistoryEntry {
   id: string;
   fileName: string;
   savedAt: string; // 로컬 시각 문자열
-  notice: LhYouthNotice;
+  notice: AnyNotice;
 }
 
 function read<T>(key: string): T | null {
@@ -53,9 +53,16 @@ export function loadHistory(): HistoryEntry[] {
   return read<HistoryEntry[]>(HISTORY_KEY) ?? [];
 }
 
+/** 같은 공고를 다시 넣으면 기록을 덮어쓰도록 쓰는 키 */
+function noticeKey(h: HistoryEntry): string {
+  const n = h.notice;
+  if (n.kind === 'LH_YOUTH_PURCHASE' && n.managementNo.value) return n.managementNo.value;
+  return `${n.title.value ?? h.fileName}|${n.noticeDate.value ?? ''}`;
+}
+
 export function addHistory(entry: HistoryEntry): HistoryEntry[] {
-  const key = entry.notice.managementNo.value ?? entry.fileName;
-  const list = loadHistory().filter((h) => (h.notice.managementNo.value ?? h.fileName) !== key);
+  const key = noticeKey(entry);
+  const list = loadHistory().filter((h) => noticeKey(h) !== key);
   list.unshift(entry);
   const trimmed = list.slice(0, 30);
   write(HISTORY_KEY, trimmed);

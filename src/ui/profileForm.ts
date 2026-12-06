@@ -58,6 +58,8 @@ export function renderProfileForm(p: Profile): string {
       ${seg('ownsHouse', '본인 주택', tri(p.ownsHouse), [['false', '없음'], ['true', '있음']])}
     </div>
     <label class="f"><span>학생 신분</span>${sel('studentStatus', p.studentStatus, STUDENT)}</label>
+    <label class="f"><span>지금 사는 곳 (주민등록 주소)</span><input name="residence" id="f-residence" value="${esc(p.residence ?? '')}" placeholder="예: 서울 광진구, 경기 수원시"><span class="hint">시·구까지만 적어도 돼요. 행복주택 1순위 판정에 써요.</span></label>
+    ${seg('householdRole', '주민등록상 세대 구분', p.householdRole ?? '', [['세대원', '부모님 등본에 같이'], ['단독세대주', '혼자 세대주'], ['세대주', '가족과 사는 세대주']], '행복주택 청년 계층은 이에 따라 소득·자산 기준이 달라요.')}
   </fieldset>
 
   <fieldset><legend>1순위 해당 여부</legend>
@@ -134,6 +136,8 @@ export function readProfileForm(form: HTMLFormElement, prev: Profile): Profile {
     married: b('married'),
     ownsHouse: b('ownsHouse'),
     studentStatus: (str('studentStatus') as StudentStatus | null) ?? null,
+    residence: str('residence'),
+    householdRole: (str('householdRole') as Profile['householdRole']) ?? null,
     welfare: (str('welfare') as WelfareType | null) ?? null,
     sameRegistryWithParent: b('sameRegistryWithParent'),
     incomeSelf: wonFromMan('incomeSelf'),

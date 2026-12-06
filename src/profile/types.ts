@@ -17,6 +17,10 @@ export interface Profile {
   /** 본인이 주택·분양권을 가지고 있는지 */
   ownsHouse: boolean | null;
   studentStatus: StudentStatus | null;
+  /** 지금 주민등록상 사는 곳 (예: 서울 광진구). 행복주택 1순위 판정용 */
+  residence: string | null;
+  /** 주민등록상 세대 구분. 행복주택 청년 계층 소득·자산 기준이 달라짐 */
+  householdRole: '세대원' | '단독세대주' | '세대주' | null;
 
   welfare: WelfareType | null;
   /** 수급자·차상위 부모와 같은 주민등록표에 있는지 (부모가 해당자일 때만 의미) */
@@ -53,6 +57,8 @@ export const DEFAULT_PROFILE: Profile = {
   married: false,
   ownsHouse: false,
   studentStatus: '휴학',
+  residence: null,
+  householdRole: null,
   welfare: '없음',
   sameRegistryWithParent: null,
   incomeSelf: null,

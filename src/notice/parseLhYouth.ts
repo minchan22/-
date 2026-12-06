@@ -2,45 +2,8 @@
 // LH 공고는 문구가 회차마다 거의 같아서 정규식으로 뽑는다.
 // 못 찾은 값은 null로 두고 missing에 이름을 남긴다 (화면에서 "원문 확인"으로 표시).
 
-import type {
-  AssetLimit,
-  Found,
-  IncomeByHousehold,
-  LhYouthNotice,
-  NoticeKind,
-  ScoreRule,
-} from './types';
-
-const WEEKDAY = '[월화수목금토일]';
-
-/** 쪽마다 줄바꿈을 공백으로 합친 텍스트 (표 셀이 여러 줄로 쪼개져도 정규식이 걸리도록) */
-function flatten(page: string): string {
-  return page.replace(/\s+/g, ' ');
-}
-
-function toNum(s: string): number {
-  return Number(s.replace(/,/g, ''));
-}
-
-function ymd(y: string | number, m: string | number, d: string | number): string {
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-/** 모든 쪽에서 처음 맞는 곳을 찾아 변환 */
-function findFirst<T>(
-  flat: string[],
-  re: RegExp,
-  map: (m: RegExpMatchArray) => T | null,
-): Found<T> {
-  for (let i = 0; i < flat.length; i++) {
-    const m = flat[i].match(re);
-    if (m) {
-      const v = map(m);
-      if (v !== null) return { value: v, page: i + 1 };
-    }
-  }
-  return { value: null, page: null };
-}
+import type { AssetLimit, Found, IncomeByHousehold, LhYouthNotice, NoticeKind, ScoreRule } from './types';
+import { WEEKDAY, findFirst, flatten, toNum, ymd } from './util';
 
 export function detectKind(pages: string[]): NoticeKind {
   const head = flatten(pages.slice(0, 2).join(' '));
@@ -142,6 +105,7 @@ function parseSchedule(flat: string[], noticeDate: string | null) {
   // 청약신청 시작: "공급단계 일정" 표에서 첫 날짜
   const applyStart = md(new RegExp(`공급단계\\s*일정.*?(\\d{1,2}\\.\\d{1,2})\\(${WEEKDAY}\\)`));
   const applyEnd = md(new RegExp(`마감일\\s*\\((\\d{1,2}\\.\\d{1,2})\\(${WEEKDAY}\\)\\)`));
+  const applyEndTime = findFirst(flat, /마감시간이\s*오후\s*(\d{1,2})\s*시/, (m) => `${Number(m[1]) + 12}:00`);
 
   let docTargetAnnounce = full(
     /서류제출\s*대상자\s*발표\s*:\s*(\d{4})\.(\d{1,2})\.(\d{1,2})\./,
@@ -159,7 +123,7 @@ function parseSchedule(flat: string[], noticeDate: string | null) {
 
   const waitlistAnnounce = md(new RegExp(`예비자\\s*(\\d{1,2}\\.\\d{1,2})\\(${WEEKDAY}\\)`));
 
-  return { applyStart, applyEnd, docTargetAnnounce, docSubmitStart, docSubmitEnd, waitlistAnnounce };
+  return { applyStart, applyEnd, applyEndTime, docTargetAnnounce, docSubmitStart, docSubmitEnd, waitlistAnnounce };
 }
 
 function parsePoints(flat: string[]) {
@@ -193,7 +157,6 @@ function parsePoints(flat: string[]) {
 
 export function parseLhYouthNotice(pages: string[]): LhYouthNotice {
   const flat = pages.map(flatten);
-  const kind = detectKind(pages);
 
   const firstLine = (pages[0] ?? '').split('\n').find((l) => l.trim()) ?? '';
   const title: Found<string> = firstLine ? { value: firstLine.trim(), page: 1 } : { value: null, page: null };
@@ -222,7 +185,7 @@ export function parseLhYouthNotice(pages: string[]): LhYouthNotice {
   const points = parsePoints(flat);
 
   const notice: LhYouthNotice = {
-    kind,
+    kind: 'LH_YOUTH_PURCHASE',
     title,
     region,
     managementNo,
