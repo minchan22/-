@@ -212,3 +212,7 @@ legend { font-weight: 750; font-size: 17px; padding: 0 6px; }
   .verdict { animation: rise .35s ease-out; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 }
+
+fieldset.danger { border-color: light-dark(#f1c4bd, #5a2a24); }
+.danger-btn { color: var(--no); border-color: var(--no); }
+.danger-btn[data-armed="1"] { background: var(--no); color: light-dark(#fff, #0b1726); }

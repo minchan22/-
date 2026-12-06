@@ -75,6 +75,17 @@ export function removeHistory(id: string): HistoryEntry[] {
   return list;
 }
 
+/** 이 기기에 저장된 내 정보와 기록을 모두 지운다 */
+export function clearAll(): boolean {
+  try {
+    localStorage.removeItem(PROFILE_KEY);
+    localStorage.removeItem(HISTORY_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** 다른 기기로 옮기기용: 프로필을 글자로 내보내기 */
 export function exportProfile(p: Profile): string {
   return JSON.stringify({ app: 'youth-housing-helper', version: 1, profile: p });

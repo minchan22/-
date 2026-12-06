@@ -1,2 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./pdf-3piQzR4W.js","./index-C7oSFsZv.js","./index-Dy_PBuxc.css"])))=>i.map(i=>d[i]);
-import{t as e}from"./index-C7oSFsZv.js";var t=new URL(`pdf.worker.min-B5Yc7dP4.js`,import.meta.url).href;async function n(){let n=await e(()=>import(`./pdf-3piQzR4W.js`),__vite__mapDeps([0,1,2]),import.meta.url);return n.GlobalWorkerOptions.workerSrc=t,n}export{n as loadPdfjs};

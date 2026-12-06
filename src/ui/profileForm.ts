@@ -104,6 +104,12 @@ export function renderProfileForm(p: Profile): string {
     <p id="io-msg" class="note" role="status"></p>
   </fieldset>
 
+  <fieldset class="danger"><legend>이 기기에서 지우기</legend>
+    <p class="note" style="margin-top:0">이 기기에 저장된 내 정보와 분석 기록을 모두 지워요. 되돌릴 수 없어요.</p>
+    <div class="row" style="margin-top:0;margin-bottom:12px"><button type="button" class="btn danger-btn" id="clear-all">내 정보·기록 모두 지우기</button></div>
+    <p id="clear-msg" class="note" role="status"></p>
+  </fieldset>
+
   <div class="sticky-save"><button type="submit" class="btn primary">저장하고 결과 보기</button></div>`;
 }
 

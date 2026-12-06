@@ -1,3 +1,5 @@
+// 글꼴을 앱 안에 포함 (외부 CDN 접속 없음)
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './style.css';
 import { judge, type Check, type Judgment, type Verdict } from './eligibility/judge';
 import { judgeHappy, type HappyJudgment, type HappyOption } from './eligibility/judgeHappy';
@@ -10,11 +12,12 @@ import {
   importProfile,
   loadHistory,
   loadProfile,
+  clearAll,
   removeHistory,
   saveProfile,
   type HistoryEntry,
 } from './profile/store';
-import type { Profile } from './profile/types';
+import { DEFAULT_PROFILE, type Profile } from './profile/types';
 import { renderProfileForm, readProfileForm } from './ui/profileForm';
 
 {
@@ -398,6 +401,35 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
         }
         if (msg) msg.textContent = '자동 복사가 막혀 있어요. 아래 칸의 글자를 직접 복사하세요.';
       }
+    }
+    if (t.id === 'clear-all') {
+      // 확인 창(confirm)을 못 쓰는 환경이 있어 두 번 눌러야 지우게 한다
+      if (t.dataset.armed !== '1') {
+        t.dataset.armed = '1';
+        t.textContent = '정말 지울까요? 한 번 더 누르세요';
+        const cm = form.querySelector<HTMLElement>('#clear-msg');
+        if (cm) cm.textContent = '5초 안에 다시 누르면 지워져요.';
+        window.setTimeout(() => {
+          if (t.isConnected && t.dataset.armed === '1') {
+            t.dataset.armed = '';
+            t.textContent = '내 정보·기록 모두 지우기';
+            if (cm) cm.textContent = '';
+          }
+        }, 5000);
+        return;
+      }
+      clearTimeout(saveTimer);
+      const ok = clearAll();
+      profile = structuredClone(DEFAULT_PROFILE);
+      current = null;
+      drawForm();
+      renderResult();
+      $('drop').classList.remove('compact');
+      $('drop').querySelector('.drop-title')!.textContent = '공고문 PDF 선택';
+      $('status').textContent = '';
+      const cm = form.querySelector<HTMLElement>('#clear-msg');
+      if (cm) cm.textContent = ok ? '모두 지웠어요.' : '저장소에 접근할 수 없어 지우지 못했어요.';
+      return;
     }
     if (t.id === 'import-profile') {
       const ta = form.querySelector<HTMLTextAreaElement>('#io-text');
