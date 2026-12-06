@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f8fd0">
+<title>청년임대 공고 도우미</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="공고도우미">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <h1>청년임대 공고 도우미</h1>
+    <p class="sub">공고문 PDF를 넣으면 내 조건으로 지원 가능 여부를 바로 판정해요</p>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-analyze" data-view="analyze">공고 분석</button>
+    <button role="tab" id="tab-profile" data-view="profile">내 정보</button>
+    <button role="tab" id="tab-history" data-view="history">기록</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-analyze" class="view" role="tabpanel" aria-labelledby="tab-analyze">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="application/pdf,.pdf">
+      <span class="drop-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="48" height="48"><path d="M12 4h17l11 11v27a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="currentColor" opacity=".18"/><path d="M29 4v11h11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 4h17l11 11v27a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M25 36V22m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="drop-title">공고문 PDF 선택</span>
+      <span class="drop-sub">LH 청년매입임대 공고문 · 파일은 이 기기 안에서만 읽어요</span>
+    </label>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <div id="result"></div>
+  </section>
+
+  <section id="view-profile" class="view" role="tabpanel" aria-labelledby="tab-profile" hidden>
+    <form id="profile-form" novalidate></form>
+  </section>
+
+  <section id="view-history" class="view" role="tabpanel" aria-labelledby="tab-history" hidden>
+    <div id="history"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  최종 자격은 공고 원문과 LH(☎ 1600-1004)에서 확인하세요. 이 도구는 1차로 걸러주는 용도예요.
+</footer>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>
