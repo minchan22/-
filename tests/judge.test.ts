@@ -12,6 +12,7 @@ beforeAll(async () => {
 
 const student = (over: Partial<Profile> = {}): Profile => ({
   ...DEFAULT_PROFILE,
+  studentStatus: '휴학',
   birthDate: '2005-03-01',
   gender: '남',
   incomeSelf: 800_000,

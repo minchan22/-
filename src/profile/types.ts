@@ -56,7 +56,7 @@ export const DEFAULT_PROFILE: Profile = {
   gender: null,
   married: false,
   ownsHouse: false,
-  studentStatus: '휴학',
+  studentStatus: null,
   residence: null,
   householdRole: null,
   welfare: '없음',
@@ -72,5 +72,5 @@ export const DEFAULT_PROFILE: Profile = {
   disabledSelf: false,
   disabledParent: false,
   subscriptionCount: null,
-  school: { name: '건국대학교 서울캠퍼스', address: '서울 광진구 능동로 120' },
+  school: { name: '', address: '' },
 };

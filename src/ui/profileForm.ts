@@ -92,8 +92,8 @@ export function renderProfileForm(p: Profile): string {
   </fieldset>
 
   <fieldset><legend>학교</legend>
-    <label class="f"><span>학교 이름</span><input name="schoolName" id="f-schoolName" value="${esc(p.school.name)}"></label>
-    <label class="f"><span>학교 주소</span><input name="schoolAddress" id="f-schoolAddress" value="${esc(p.school.address)}"><span class="hint">통학 시간 계산의 도착지예요.</span></label>
+    <label class="f"><span>학교 이름</span><input name="schoolName" id="f-schoolName" value="${esc(p.school.name)}" placeholder="예: 한국대학교 서울캠퍼스"></label>
+    <label class="f"><span>학교 주소</span><input name="schoolAddress" id="f-schoolAddress" value="${esc(p.school.address)}" placeholder="예: 서울 ○○구 ○○로 123"><span class="hint">통학 시간 계산의 도착지예요.</span></label>
   </fieldset>
 
   <fieldset><legend>다른 기기로 옮기기</legend>
@@ -158,8 +158,8 @@ export function readProfileForm(form: HTMLFormElement, prev: Profile): Profile {
     disabledParent: b('disabledParent'),
     subscriptionCount: n('subscriptionCount'),
     school: {
-      name: str('schoolName') ?? prev.school.name,
-      address: str('schoolAddress') ?? prev.school.address,
+      name: str('schoolName') ?? '',
+      address: str('schoolAddress') ?? '',
     },
   };
 }

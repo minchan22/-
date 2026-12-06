@@ -12,6 +12,8 @@ beforeAll(async () => {
 
 const me = (over: Partial<Profile> = {}): Profile => ({
   ...DEFAULT_PROFILE,
+  studentStatus: '휴학',
+  school: { name: '건국대학교 서울캠퍼스', address: '서울 광진구 능동로 120' },
   birthDate: '2005-03-01',
   residence: '경기 수원시',
   householdRole: '세대원',
@@ -67,6 +69,11 @@ describe('행복주택 판정', () => {
     const j = judgeHappy(me({ residence: null }), n);
     expect(j.tiers[0].verdict).toBe('ok');
     expect(j.tiers[1].verdict).toBe('unknown');
+  });
+
+  it('학교를 안 넣고 수원에 살면 대학생 계층 1순위는 확인 필요', () => {
+    const j = judgeHappy(me({ school: { name: '', address: '' } }), n);
+    expect(j.tiers[0].verdict).toBe('unknown');
   });
 
   it('장애인이면 주거약자용도 목록에 나온다', () => {

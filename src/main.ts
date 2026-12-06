@@ -193,8 +193,8 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
   }
 
   function nextStepCard(): string {
-    const school = profile.school;
-    const map = `https://map.kakao.com/link/search/${encodeURIComponent(school.name)}`;
+    const school = { name: profile.school.name || '학교', address: profile.school.address };
+    const map = `https://map.kakao.com/link/search/${encodeURIComponent(school.address || school.name)}`;
     return `<div class="card"><h2>다음 단계: 단지별 통학 시간</h2>
       <p class="note" style="margin-top:0">단지 주소·면적·임대료는 공고에 함께 첨부된 「주택내역」 파일에 있어요. 이 파일을 읽어 모집단위(구)별로 ${esc(school.name)}까지 통학 시간을 비교하는 기능을 준비 중이에요.</p>
       <div class="row"><a class="btn" href="${esc(map)}" target="_blank" rel="noopener">카카오맵에서 학교 위치 보기</a></div></div>`;
@@ -213,16 +213,25 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
   function optionItem(o: HappyOption): string {
     const u = o.unit;
     const addr = o.complex ? cleanAddr(o.complex.address) : u.complex;
-    const google = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(addr)}&destination=${encodeURIComponent(profile.school.address || profile.school.name)}&travelmode=transit`;
-    const kakao = `https://map.kakao.com/?sName=${encodeURIComponent(addr)}&eName=${encodeURIComponent(profile.school.name)}`;
-    return `<li class="opt">
+    const dest = profile.school.address || profile.school.name;
+    if (!dest) {
+      return `<li class="opt">${optionBody(o)}<div class="opt-meta">내 정보에 학교를 입력하면 길찾기 버튼이 생겨요.</div></li>`;
+    }
+    const google = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(addr)}&destination=${encodeURIComponent(dest)}&travelmode=transit`;
+    const kakao = `https://map.kakao.com/?sName=${encodeURIComponent(addr)}&eName=${encodeURIComponent(profile.school.name || dest)}`;
+    return `<li class="opt">${optionBody(o)}
+      <div class="row"><a class="btn" href="${esc(google)}" target="_blank" rel="noopener">구글 대중교통 길찾기</a><a class="btn" href="${esc(kakao)}" target="_blank" rel="noopener">카카오맵 길찾기</a></div>
+    </li>`;
+  }
+
+  function optionBody(o: HappyOption): string {
+    const u = o.unit;
+    return `
       <div class="opt-head"><span class="opt-name">${esc(u.complex)}</span>${o.complex?.district ? `<span class="chip">${esc(o.complex.district)}</span>` : ''}<span class="badge ${o.verdict}">${esc(o.tier)}</span></div>
       <div class="opt-money"><span><b>월 ${esc(won(u.rent))}</b></span><span>보증금 ${esc(manFromWon(u.deposit))}</span></div>
       <div class="opt-meta">${u.type ? `${esc(u.type)}형 · ` : ''}${u.area ? `전용 ${u.area}㎡ · ` : ''}${u.waitlist !== null ? `예비자 ${u.waitlist}명 모집` : ''}${pg(u.page)}</div>
       ${o.note ? `<div class="opt-meta">${esc(o.note)}</div>` : ''}
-      <div class="opt-meta">${esc(o.complex?.address ?? '')}</div>
-      <div class="row"><a class="btn" href="${esc(google)}" target="_blank" rel="noopener">구글 대중교통 길찾기</a><a class="btn" href="${esc(kakao)}" target="_blank" rel="noopener">카카오맵 길찾기</a></div>
-    </li>`;
+      <div class="opt-meta">${esc(o.complex?.address ?? '')}</div>`;
   }
 
   function renderHappy(n: LhHappyNotice): string {
@@ -241,7 +250,7 @@ import { renderProfileForm, readProfileForm } from './ui/profileForm';
     const needInfo = j.overall === 'unknown' ? `<div class="row"><a class="btn primary" href="#profile">내 정보 채우기</a></div>` : '';
     const opts = j.options.length
       ? `<div class="card"><h2>신청할 수 있는 주택<small>월세 낮은 순</small></h2><ul class="opts">${j.options.map(optionItem).join('')}</ul>
-         <p class="note">길찾기는 단지 주소에서 ${esc(profile.school.name)}까지 경로를 지도 앱에서 열어요. 통학 시간 자동 계산은 다음 단계에서 추가돼요.</p></div>`
+         <p class="note">길찾기는 단지 주소에서 ${esc(profile.school.name || '학교')}까지 경로를 지도 앱에서 열어요. 통학 시간 자동 계산은 다음 단계에서 추가돼요.</p></div>`
       : '';
     const tiers = `<div class="card"><h2>계층별 판정<small>1건만 신청할 수 있어요</small></h2>${j.tiers
       .map(
